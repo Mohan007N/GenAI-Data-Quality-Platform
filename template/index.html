@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GenAI Data Quality Platform | Interactive Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-box-and-violin-plot@3.0.4/dist/chartjs-chart-box-and-violin-plot.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <i class="fas fa-chart-line"></i>
+                <h1>GenAI Data Quality Platform</h1>
+            </div>
+            <div class="tagline">
+                <p>Interactive Dataset Analysis with AI-Powered Insights</p>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Left Panel - Upload & Controls -->
+            <div class="left-panel">
+                <div class="upload-section card">
+                    <h2><i class="fas fa-cloud-upload-alt"></i> Upload Dataset</h2>
+                    <div class="upload-area" id="uploadArea">
+                        <i class="fas fa-file-csv upload-icon"></i>
+                        <p>Drag & drop your Kaggle CSV file here</p>
+                        <p class="upload-subtext">or click to browse</p>
+                        <input type="file" id="fileInput" accept=".csv" hidden>
+                        <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">
+                            <i class="fas fa-folder-open"></i> Browse Files
+                        </button>
+                        <p class="file-size-note">Max file size: 200MB</p>
+                    </div>
+                    <div class="upload-progress" id="uploadProgress" style="display: none;">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
+                        <p class="progress-text" id="progressText">Uploading...</p>
+                    </div>
+                </div>
+
+                <!-- Dataset Info -->
+                <div class="dataset-info card" id="datasetInfo" style="display: none;">
+                    <h2><i class="fas fa-info-circle"></i> Dataset Info</h2>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <span class="info-label">File:</span>
+                            <span class="info-value" id="infoFilename"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Rows:</span>
+                            <span class="info-value" id="infoRows"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Columns:</span>
+                            <span class="info-value" id="infoColumns"></span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Status:</span>
+                            <span class="status-badge" id="infoStatus">Processing</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="controls card">
+                    <h2><i class="fas fa-sliders-h"></i> Analysis Controls</h2>
+                    <div class="control-group">
+                        <label for="chartType"><i class="fas fa-chart-pie"></i> Chart Type</label>
+                        <select id="chartType" class="form-control">
+                            <option value="auto">Auto-detect</option>
+                            <option value="bar">Bar Chart</option>
+                            <option value="line">Line Chart</option>
+                            <option value="boxplot">Boxplot</option>
+                            <option value="pie">Pie Chart</option>
+                            <option value="scatter">Scatter Plot</option>
+                            <option value="histogram">Histogram</option>
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <label><i class="fas fa-filter"></i> Data Quality Filters</label>
+                        <div class="filter-options">
+                            <label class="checkbox">
+                                <input type="checkbox" id="filterMissing" checked>
+                                <span>Show missing data</span>
+                            </label>
+                            <label class="checkbox">
+                                <input type="checkbox" id="filterOutliers" checked>
+                                <span>Highlight outliers</span>
+                            </label>
+                        </div>
+                    </div>
+                    <button class="btn btn-analyze" id="analyzeBtn" onclick="analyzeDataset()">
+                        <i class="fas fa-play"></i> Run Analysis
+                    </button>
+                    <button class="btn btn-secondary" id="exportBtn" onclick="exportResults()">
+                        <i class="fas fa-download"></i> Export Results
+                    </button>
+                    <button class="btn btn-secondary" id="exportTableauBtn" onclick="exportForTableau()">
+                        <i class="fas fa-table"></i> Export for Tableau (CSV)
+                    </button>
+                </div>
+
+                <!-- History -->
+                <div class="history card">
+                    <h2><i class="fas fa-history"></i> Recent Analysis</h2>
+                    <div class="history-list" id="historyList">
+                        <div class="history-item">
+                            <div class="history-name">No recent analysis</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Results & Visualizations -->
+            <div class="right-panel">
+                <!-- Data Quality Score -->
+                <div class="dqs-section card">
+                    <h2><i class="fas fa-star"></i> Data Quality Score (DQS)</h2>
+                    <div class="dqs-overall">
+                        <div class="dqs-score-circle">
+                            <svg width="120" height="120" viewBox="0 0 120 120">
+                                <circle cx="60" cy="60" r="54" fill="none" stroke="#e0e0e0" stroke-width="12"/>
+                                <circle cx="60" cy="60" r="54" fill="none" stroke="#4CAF50" stroke-width="12" 
+                                        stroke-dasharray="339.292" stroke-dashoffset="0" id="dqsCircle"/>
+                            </svg>
+                            <div class="dqs-score-text">
+                                <span id="dqsScore">--</span>
+                                <small>/100</small>
+                            </div>
+                        </div>
+                        <div class="dqs-breakdown">
+                            <div class="dqs-dimension">
+                                <span class="dimension-name">Completeness</span>
+                                <div class="dimension-bar">
+                                    <div class="bar-fill" id="barCompleteness"></div>
+                                </div>
+                                <span class="dimension-score" id="scoreCompleteness">--</span>
+                                <span class="dimension-status" id="statusCompleteness">--</span>
+                            </div>
+                            <div class="dqs-dimension">
+                                <span class="dimension-name">Accuracy</span>
+                                <div class="dimension-bar">
+                                    <div class="bar-fill" id="barAccuracy"></div>
+                                </div>
+                                <span class="dimension-score" id="scoreAccuracy">--</span>
+                                <span class="dimension-status" id="statusAccuracy">--</span>
+                            </div>
+                            <div class="dqs-dimension">
+                                <span class="dimension-name">Validity</span>
+                                <div class="dimension-bar">
+                                    <div class="bar-fill" id="barValidity"></div>
+                                </div>
+                                <span class="dimension-score" id="scoreValidity">--</span>
+                                <span class="dimension-status" id="statusValidity">--</span>
+                            </div>
+                            <div class="dqs-dimension">
+                                <span class="dimension-name">Timeliness</span>
+                                <div class="dimension-bar">
+                                    <div class="bar-fill" id="barTimeliness"></div>
+                                </div>
+                                <span class="dimension-score" id="scoreTimeliness">--</span>
+                                <span class="dimension-status" id="statusTimeliness">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visualization Tabs -->
+                <div class="tabs card">
+                    <div class="tab-header">
+                        <button class="tab-btn active" onclick="switchTab('charts')">
+                            <i class="fas fa-chart-bar"></i> Charts
+                        </button>
+                        <button class="tab-btn" onclick="switchTab('insights')">
+                            <i class="fas fa-brain"></i> AI Insights
+                        </button>
+                        <button class="tab-btn" onclick="switchTab('data')">
+                            <i class="fas fa-table"></i> Data View
+                        </button>
+                        <button class="tab-btn" onclick="switchTab('recommendations')">
+                            <i class="fas fa-lightbulb"></i> Recommendations
+                        </button>
+                    </div>
+                    
+                    <div class="tab-content active" id="tabCharts">
+                        <div class="charts-container">
+                            <div class="chart-card">
+                                <h3>Data Distribution</h3>
+                                <div class="chart-container">
+                                    <canvas id="distributionChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="chart-card">
+                                <h3>Correlation Heatmap</h3>
+                                <div class="chart-container">
+                                    <canvas id="correlationChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="chart-card">
+                                <h3>Missing Data</h3>
+                                <div class="chart-container">
+                                    <canvas id="missingDataChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="chart-card">
+                                <h3>Outlier Detection</h3>
+                                <div class="chart-container">
+                                    <canvas id="outlierChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="tab-content" id="tabInsights">
+                        <div class="insights-container">
+                            <div class="ai-insight-card">
+                                <div class="ai-header">
+                                    <i class="fas fa-robot"></i>
+                                    <h3>AI Analysis Insights</h3>
+                                </div>
+                                <div class="insight-content" id="aiInsights">
+                                    <p>Upload and analyze a dataset to see AI-powered insights here.</p>
+                                </div>
+                            </div>
+                            <div class="insight-stats">
+                                <h3><i class="fas fa-chart-pie"></i> Key Statistics</h3>
+                                <div class="stats-grid" id="keyStats">
+                                    <div class="stat-item">
+                                        <span class="stat-label">Numeric Columns</span>
+                                        <span class="stat-value">--</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">Categorical Columns</span>
+                                        <span class="stat-value">--</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">Missing Values</span>
+                                        <span class="stat-value">--</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">Memory Usage</span>
+                                        <span class="stat-value">-- MB</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="tab-content" id="tabData">
+                        <div class="data-container">
+                            <div class="data-controls">
+                                <div class="search-box">
+                                    <i class="fas fa-search"></i>
+                                    <input type="text" id="dataSearch" placeholder="Search in dataset...">
+                                </div>
+                                <div class="pagination">
+                                    <button class="btn btn-small" id="prevPage"><i class="fas fa-chevron-left"></i></button>
+                                    <span id="pageInfo">Page 1 of 1</span>
+                                    <button class="btn btn-small" id="nextPage"><i class="fas fa-chevron-right"></i></button>
+                                </div>
+                            </div>
+                            <div class="data-table-container">
+                                <table class="data-table" id="dataTable">
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <!-- Columns will be populated dynamically -->
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colspan="10" style="text-align: center; padding: 20px;">
+                                                No data loaded. Please upload a dataset.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="tab-content" id="tabRecommendations">
+                        <div class="recommendations-container">
+                            <div class="recommendation-header">
+                                <i class="fas fa-lightbulb"></i>
+                                <h3>Data Quality Recommendations</h3>
+                            </div>
+                            <div class="recommendations-list" id="recommendationsList">
+                                <div class="recommendation-item">
+                                    <div class="recommendation-icon">
+                                        <i class="fas fa-info-circle"></i>
+                                    </div>
+                                    <div class="recommendation-content">
+                                        <h4>Upload a Dataset</h4>
+                                        <p>Upload a Kaggle dataset to receive personalized recommendations for improving data quality.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Kaggle Data Analyzer © 2023 | Powered by Pandas, Flask & AI Insights</p>
+            <div class="footer-links">
+                <a href="#"><i class="fas fa-question-circle"></i> Help</a>
+                <a href="#"><i class="fas fa-cog"></i> Settings</a>
+                <a href="#"><i class="fas fa-share-alt"></i> Share</a>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <p id="loadingText">Analyzing dataset...</p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
